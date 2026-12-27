@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Taco</title>
+<style>
+  body { margin: 0; background: #16161a; color: #eee; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  .info { text-align: center; font-size: 14px; margin: 0 0 8px; }
+  canvas { display: block; max-width: 100%; height: auto; background: #0d0d0f; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Taco</h1>
+<p class="info">Clique na tela para dar um empurrão na bola para cima. A bola quica nas paredes de cima e de baixo; ao chegar aos lados, ela cai nas bases e o lado pontua. Jogo de 20 segundos.</p>
+<canvas id="game" width="800" height="600"></canvas>
+<script>
+(function () {
+'use strict';
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 800;
+var H = 600;
+var DIVX = W / 2;
+var LEFT = { x: 40, y: H - 40, r: 45 };
+var RIGHT = { x: W - 40, y: H - 40, r: 45 };
+
+var ball = { x: W / 2, y: H / 2, vx: 3, vy: 0, r: 14 };
+var scoreL = 0;
+var scoreR = 0;
+var over = false;
+var started = performance.now();
+var DURATION = 20000;
+var land = null;
+
+function resetBall() {
+  ball.x = W / 2;
+  ball.y = H / 2;
+  ball.vy = 0;
+  ball.vx = (Math.random() < 0.5) ? 3 : -3;
+}
+resetBall();
+
+function onPointerDown() {
+  if (over) return;
+  ball.vy = -9; // empurrão para cima
+}
+canvas.addEventListener('pointerdown', onPointerDown);
+
+function step() {
+  if (over) return;
+  if (performance.now() - started > DURATION) {
+    over = true;
+    return;
+  }
+
+  if (land) {
+    land.t++;
+    var targetY = land.side.y - land.side.r - ball.r;
+    var k = Math.min(1, land.t / 24);
+    ball.y += (targetY - ball.y) * k;
+    if (land.t >= 24) {
+      if (land.side === LEFT) { scoreL++; } else { scoreR++; }
+      land = null;
+      resetBall();
+    }
+    return;
+  }
+
+  ball.vy += 0.25;
+  ball.y += ball.vy;
+  if (ball.y < ball.r) {
+    ball.y = ball.r;
+    if (ball.vy > 0) { ball.vy = -ball.vy; }
+  }
+  if (ball.y > H - ball.r - 2) {
+    ball.y = H - ball.r - 2;
+    if (ball.vy < 0) { ball.vy = -ball.vy; }
+  }
+
+  ball.x += ball.vx;
+  if (ball.x <= 0) {
+    land = { side: LEFT, t: 0 };
+    ball.x = LEFT.x;
+  } else if (ball.x >= W) {
+    land = { side: RIGHT, t: 0 };
+    ball.x = RIGHT.x;
+  }
+}
+
+function drawBase(side) {
+  ctx.beginPath();
+  ctx.arc(side.x, side.y, side.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#2d6cdf';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // divisória entre os dois lados
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(DIVX, 0);
+  ctx.lineTo(DIVX, H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // bases (círculos) em cada fim
+  drawBase(LEFT);
+  drawBase(RIGHT);
+
+  // bola
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff5252';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+
+  // textos
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Arial';
+  ctx.fillText('Lado esquerdo: ' + scoreL, 24, 44);
+  ctx.fillText('Lado direito: ' + scoreR, W - 240, 44);
+  var elapsed = Math.max(0, (performance.now() - started) / 1000);
+  ctx.fillText('Tempo: ' + Math.max(0, Math.ceil(DURATION - elapsed)), 24, H - 24);
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Fim do jogo', W / 2, H / 2 - 8);
+    ctx.font = '20px Arial';
+    ctx.fillText('Lado esquerdo: ' + scoreL + ' | Lado direito: ' + scoreR, W / 2, H / 2 + 28);
+  }
+}
+
+function frame() {
+  step();
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

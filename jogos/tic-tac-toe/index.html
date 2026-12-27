@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tic-Tac-Toe</title>
+<style>
+* { box-sizing: border-box; }
+body { margin:0; background:#fafafa; font-family:Arial,Helvetica,sans-serif; display:flex; flex-direction:column; align-items:center; padding-bottom:24px; }
+h1 { color:#333; }
+#status { margin:10px 0; font-weight:bold; color:#333; }
+#board { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:260px; }
+.cell { width:80px; height:80px; background:#fff; border:2px solid #bbb; border-radius:10px; font-size:42px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.cell.x { color:#e53935; }
+.cell.o { color:#1e88e5; }
+#moves { margin:10px; }
+button { margin-top:12px; background:#555; color:#fff; border:none; padding:8px 18px; border-radius:6px; cursor:pointer; }
+button:hover { background:#333; }
+</style>
+</head>
+<body>
+<h1>Tic-Tac-Toe</h1>
+<div id="status">Jogador X começa</div>
+<div id="board"></div>
+<div id="moves">Jogadas: 0</div>
+<button id="restart">Novo jogo</button>
+<script>
+let cells = [];
+let current = 'X';
+let over = false;
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function checkWin() {
+  for (let i=0; i<LINES.length; i++) {
+    const l = LINES[i];
+    let ok = true;
+    for (let j=0; j<l.length; j++) if (cells[l[j]] !== current) { ok = false; break; }
+    if (ok) return true;
+  }
+  return false;
+}
+
+function build() {
+  cells = Array(9).fill(null);
+  current = 'X';
+  over = false;
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let i=0; i<9; i++) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    d.id = 'cell' + i;
+    d.onclick = function () { play(i); };
+    board.appendChild(d);
+  }
+  document.getElementById('status').textContent = 'Jogador X começa';
+}
+
+function play(i) {
+  if (over) return;
+  if (cells[i]) return;
+  cells[i] = current;
+  const el = document.getElementById('cell' + i);
+  el.textContent = current;
+  if (current === 'X') el.classList.add('x'); else el.classList.add('o');
+  document.getElementById('moves').textContent = 'Jogadas: ' + cells.filter(function(c){return c;}).length;
+  if (checkWin()) {
+    over = true;
+    document.getElementById('status').textContent = 'Jogador ' + current + ' venceu!';
+    return;
+  }
+  if (cells.every(function (c) { return c; })) {
+    over = true;
+    document.getElementById('status').textContent = 'Empate!';
+    return;
+  }
+  current = (current === 'X') ? 'O' : 'X';
+  document.getElementById('status').textContent = 'Jogador ' + current + ' faz o próximo movimento';
+}
+
+document.getElementById('restart').onclick = build;
+build();
+</script>
+</body>
+</html>

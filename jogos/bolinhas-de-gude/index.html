@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Bolinhas de Gude</title>
+<style>
+  body { margin: 0; background: #16161a; color: #eee; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  .info { text-align: center; font-size: 14px; margin: 0 0 8px; }
+  canvas { display: block; max-width: 100%; height: auto; background: #0d0d0f; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Bolinhas de Gude</h1>
+<p class="info">Clique em um lugar da área para soltar uma bolinha de gude. Ela cai; se cair sobre um alvo, o alvo é removido. Você tem 5 cliques. O jogo termina quando todos os alvos forem removidos ou após 5 cliques.</p>
+<canvas id="game" width="800" height="500"></canvas>
+<script>
+(function () {
+'use strict';
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 800;
+var H = 500;
+var GROUND = H - 50;
+var MAX_CLICKS = 5;
+var targets = [
+  { x: 100, r: 14, alive: true },
+  { x: 250, r: 14, alive: true },
+  { x: 400, r: 14, alive: true },
+  { x: 550, r: 14, alive: true },
+  { x: 700, r: 14, alive: true }
+];
+var ball = null;
+var clicks = 0;
+var over = false;
+
+function allTargetsRemoved() {
+  for (var i = 0; i < targets.length; i++) {
+    if (targets[i].alive) { return false; }
+  }
+  return true;
+}
+function aliveTargets() {
+  var n = 0;
+  for (var i = 0; i < targets.length; i++) {
+    if (targets[i].alive) { n++; }
+  }
+  return n;
+}
+
+function onPointerDown(e) {
+  if (over) return;
+  if (clicks >= MAX_CLICKS) return;
+  if (allTargetsRemoved()) { over = true; return; }
+  var rect = canvas.getBoundingClientRect();
+  var x = e.clientX - rect.left;
+  x = Math.max(0, Math.min(W - 1, x));
+  ball = { x: x, y: -20, vy: 0, r: 12 };
+  clicks++;
+  if (clicks >= MAX_CLICKS || allTargetsRemoved()) { over = true; }
+}
+canvas.addEventListener('pointerdown', onPointerDown);
+
+function step() {
+  if (ball) {
+    ball.vy += 0.5;
+    ball.y += ball.vy;
+    if (ball.y >= GROUND) {
+      for (var i = 0; i < targets.length; i++) {
+        var t = targets[i];
+        if (t.alive && Math.abs(ball.x - t.x) <= t.r + ball.r) {
+          t.alive = false;
+        }
+      }
+      ball = null;
+    }
+  }
+  if (!over && (clicks >= MAX_CLICKS || allTargetsRemoved())) {
+    over = true;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // linha do chão
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND);
+  ctx.lineTo(W, GROUND);
+  ctx.stroke();
+
+  // alvos
+  for (var i = 0; i < targets.length; i++) {
+    var t = targets[i];
+    if (!t.alive) continue;
+    ctx.beginPath();
+    ctx.arc(t.x, GROUND, t.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#f9d342';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // bolinha de gude em queda
+  if (ball) {
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ef5350';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  }
+
+  // textos
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Arial';
+  ctx.fillText('Alvos restantes: ' + aliveTargets(), 20, 40);
+  ctx.fillText('Cliques: ' + clicks + ' / ' + MAX_CLICKS, 20, 70);
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    if (allTargetsRemoved()) {
+      ctx.fillText('Fim do jogo', W / 2, H / 2 - 8);
+      ctx.font = '20px Arial';
+      ctx.fillText('Todos os alvos foram removidos!', W / 2, H / 2 + 28);
+    } else {
+      ctx.fillText('Fim do jogo', W / 2, H / 2 - 8);
+      ctx.font = '20px Arial';
+      ctx.fillText('Clique limitado em ' + MAX_CLICKS, W / 2, H / 2 + 28);
+    }
+  }
+}
+
+function frame() {
+  step();
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

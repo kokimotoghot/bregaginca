@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Breakout</title>
+<style>
+* { box-sizing: border-box; }
+body { margin:0; background:#1a1a2e; color:#eee; font-family:Arial,Helvetica,sans-serif; display:flex; flex-direction:column; align-items:center; padding-bottom:24px; }
+h1 { margin:16px 0 8px; }
+#status { margin-bottom:8px; font-size:14px; }
+canvas { display:block; background:#000; border:2px solid #444; }
+button { margin-top:12px; background:#e91e63; color:#fff; border:none; padding:8px 18px; border-radius:6px; cursor:pointer; }
+button:hover { background:#f06292; }
+</style>
+</head>
+<body>
+<h1>Breakout</h1>
+<div id="status">Use as setas ou A/D para mover a raquete</div>
+<canvas id="game" width="480" height="520"></canvas>
+<button id="restart">Novo jogo</button>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 480;
+const H = 520;
+let paddle = {x: W/2 - 40, y: H-24, w: 80, h: 12};
+let ball = {x: W/2, y: H-60, vx: 3, vy: 4, r: 6};
+let bricks = [];
+const COLS = 6;
+const ROWS = 4;
+const BW = 60;
+const BH = 18;
+const DX = 68;
+const DY = 30;
+const COLORS = ['#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00'];
+let over = false;
+
+function buildBricks() {
+  bricks = [];
+  for (let r=0; r<ROWS; r++) {
+    for (let c=0; c<COLS; c++) {
+      bricks.push({x: 10 + c*DX, y: 24 + r*DY, w: BW, h: BH, color: COLORS[(r*COLS + c) % COLORS.length]});
+    }
+  }
+}
+
+function reset() {
+  paddle = {x: W/2 - 40, y: H-24, w: 80, h: 12};
+  ball = {x: W/2, y: H-60, vx: (Math.random() < 0.5 ? -1 : 1) * 3, vy: 4, r: 6};
+  over = false;
+  buildBricks();
+  render();
+}
+
+function circleRect(cx, cy, r, rx, ry, rw, rh) {
+  const nx = Math.max(rx, Math.min(cx, rx + rw));
+  const ny = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - nx;
+  const dy = cy - ny;
+  return dx*dx + dy*dy < r*r;
+}
+
+function loop() {
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+  if (ball.x - ball.r <= 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+  if (ball.x + ball.r >= W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+  if (ball.y - ball.r <= 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+  for (let i=bricks.length-1; i>=0; i--) {
+    const b = bricks[i];
+    if (circleRect(ball.x, ball.y, ball.r, b.x, b.y, b.w, b.h)) {
+      bricks.splice(i, 1);
+      if (ball.y < b.y) ball.vy = Math.abs(ball.vy);
+      else if (ball.x < b.x) ball.vx = -Math.abs(ball.vx);
+      else if (ball.x > b.x + b.w) ball.vx = -Math.abs(ball.vx);
+      else ball.vy = -Math.abs(ball.vy);
+      break;
+    }
+  }
+  if (ball.vy > 0 && circleRect(ball.x, ball.y, ball.r, paddle.x, paddle.y, paddle.w, paddle.h)) {
+    const rel = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
+    ball.y = paddle.y - ball.r - 1;
+    ball.vy = -Math.abs(ball.vy);
+    if (rel < 0) ball.vx = -Math.abs(ball.vx);
+    else ball.vx = Math.abs(ball.vx);
+  }
+  if (ball.y - ball.r > H) { over = true; render(); return; }
+  if (bricks.length === 0) { over = true; render(); return; }
+  render();
+}
+
+function movePaddle(dx) {
+  paddle.x += dx * 6;
+  paddle.x = Math.max(0, Math.min(W - paddle.w, paddle.x));
+}
+
+const keyDir = {ArrowLeft:{x:-1}, ArrowRight:{x:1}, a:{x:-1}, d:{x:1}};
+window.addEventListener('keydown', function (e) {
+  if (keyDir[e.key]) { e.preventDefault(); movePaddle(keyDir[e.key].x); }
+});
+
+function render() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  for (let i=0; i<bricks.length; i++) {
+    const b = bricks[i];
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+  ctx.fill();
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 32px Arial';
+    ctx.textAlign = 'center';
+    if (bricks.length === 0) ctx.fillText('Você venceu!', W/2, H/2);
+    else ctx.fillText('Fim de jogo', W/2, H/2);
+  }
+}
+
+setInterval(loop, 16);
+document.getElementById('restart').onclick = reset;
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Esconde-esconde</title>
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#000;font-family:Arial,Helvetica,sans-serif;}
+canvas{display:block;width:100%;height:100%;}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:5;}
+#overlay.show{display:flex;}
+#box{background:#141414;border:2px solid #4da6ff;border-radius:12px;padding:28px 40px;text-align:center;color:#fff;min-width:320px;}
+#box h1{margin:0 0 10px;font-size:22px;}
+#box p{margin:0 0 18px;font-size:18px;}
+#box button{appearance:none;border:0;background:#4da6ff;color:#000;font-size:16px;font-weight:bold;padding:10px 26px;border-radius:8px;cursor:pointer;}
+#box button:hover{background:#7cc0ff;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay"><div id="box"><h1>Esconde-esconde</h1><p id="msg">Encontrados: 0/5</p><button id="btn">Voltar</button></div></div>
+<script>
+(function(){
+"use strict";
+var canvas=document.getElementById("c");
+var ctx=canvas.getContext("2d");
+var W=0,H=0;
+function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+window.addEventListener("resize",resize);
+resize();
+
+var SIZE=5;
+var cellW=0, cellH=0;
+var hidden=[];
+var found=[];
+var over=false;
+var startTime=performance.now();
+var lastTime=performance.now();
+
+function reset(){
+  over=false;
+  found=[];
+  startTime=performance.now();
+  var all=[];
+  for(var i=0;i<SIZE*SIZE;i++)all.push(i);
+  for(var i=all.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var t=all[i];all[i]=all[j];all[j]=t;
+  }
+  hidden=[];
+  for(var k=0;k<5;k++)hidden.push(all[k]);
+  cellW=W/SIZE;
+  cellH=H/SIZE;
+}
+reset();
+
+canvas.addEventListener("click",function(e){
+  if(over)return;
+  cellW=W/SIZE;
+  cellH=H/SIZE;
+  var rect=canvas.getBoundingClientRect();
+  var x=e.clientX-rect.left;
+  var y=e.clientY-rect.top;
+  var col=Math.floor(x/cellW);
+  var row=Math.floor(y/cellH);
+  if(col<0||col>=SIZE||row<0||row>=SIZE)return;
+  var idx=row*SIZE+col;
+  if(hidden.indexOf(idx)<0)return;
+  if(found.indexOf(idx)>=0)return;
+  found.push(idx);
+});
+
+function endGame(){
+  if(over)return;
+  over=true;
+  document.getElementById("msg").textContent="Encontrados: "+found.length+"/"+SIZE;
+  document.getElementById("overlay").classList.add("show");
+}
+
+function draw(){
+  ctx.fillStyle="#0a0a12";
+  ctx.fillRect(0,0,W,H);
+  // grade 5x5 (recalculada a cada quadro)
+  cellW=W/SIZE;
+  cellH=H/SIZE;
+  ctx.strokeStyle="rgba(255,255,255,0.3)";
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  for(var i=1;i<SIZE;i++){ctx.moveTo(i*cellW,0);ctx.lineTo(i*cellW,H);}
+  for(var j=1;j<SIZE;j++){ctx.moveTo(0,j*cellH);ctx.lineTo(W,j*cellH);}
+  ctx.stroke();
+  // marcadores encontrados
+  for(var i=0;i<found.length;i++){
+    var idx=found[i];
+    var cx=idx%SIZE*cellW+cellW/2;
+    var cy=Math.floor(idx/SIZE)*cellH+cellH/2;
+    ctx.beginPath();
+    ctx.arc(cx,cy,cellW*0.4,0,Math.PI*2);
+    ctx.fillStyle="#4da6ff";
+    ctx.fill();
+  }
+  // contador
+  ctx.fillStyle="#ffffff";
+  ctx.font="16px Arial";
+  ctx.fillText("Encontrados: "+found.length+"/"+SIZE,10,24);
+}
+
+function frame(){
+  var now=performance.now();
+  if(!over){
+    if(found.length===5 || now-startTime>30000){
+      endGame();
+    }
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById("btn").addEventListener("click",function(){
+  reset();
+  document.getElementById("overlay").classList.remove("show");
+});
+})();
+</script>
+</body>
+</html>

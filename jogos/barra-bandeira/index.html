@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Barra Bandeira</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var ctx=cv.getContext("2d");
+var W=innerWidth,H=innerHeight;
+cv.width=W;cv.height=H;
+function resize(){W=innerWidth;H=innerHeight;cv.width=W;cv.height=H;draw();}
+addEventListener("resize",resize);
+
+var mid=W/2;
+var state={over:false,won:false,flagTaken:false};
+
+// Jogador (círculo vermelho)
+var px=W*0.28, py=H*0.5;
+var keys={};
+addEventListener("keydown",function(e){
+keys[e.key.toLowerCase()]=true;
+if(["arrowup","arrowdown","arrowleft","arrowright"," "].indexOf(e.key)>-1){e.preventDefault();}
+});
+addEventListener("keyup",function(e){
+keys[e.key.toLowerCase()]=false;
+});
+function moveDir(){
+var x=0,y=0;
+if(keys["w"]||keys["arrowup"]){y=-1;}
+if(keys["s"]||keys["arrowdown"]){y=1;}
+if(keys["a"]||keys["arrowleft"]){x=-1;}
+if(keys["d"]||keys["arrowright"]){x=1;}
+var l=Math.hypot(x,y);
+if(l>0){x/=l;y/=l;}
+return{x:x,y:y};
+}
+var playerR=14;
+var fugitives=[];
+var FLAG={x:mid+mid*0.3,y:H*0.5,r:16};
+function dist2(ax,ay,bx,by){var dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;}
+function initFugitives(){
+for(var i=0;i<3;i++){
+fugitives.push({x:mid+(W-mid)*0.3+((i%3)-1)*70,y:H*0.5+((i%3)-1)*45,vx:(Math.random()*2-1)*2,vy:(Math.random()*2-1)*2});
+}
+}
+initFugitives();
+
+var last=performance.now();
+function frame(t){
+var dt=Math.min((t-last)/1000,0.05);
+last=t;
+if(!state.over){
+// Movimento do jogador (WASD / setas)
+var d=moveDir();
+px+=d.x*360*dt;py+=d.y*360*dt;
+px=Math.max(0,Math.min(W,px));py=Math.max(0,Math.min(H,py));
+// Fugitivos azuis se movem aleatoriamente
+for(var i=0;i<fugitives.length;i++){
+var f=fugitives[i];
+f.vx+=(Math.random()-0.5)*3;f.vy+=(Math.random()-0.5)*3;
+f.x+=f.vx*dt;f.y+=f.vy*dt;
+if(f.x<=mid){f.x=mid+1;}
+if(f.x>=W){f.x=W-1;}
+if(f.y<=0){f.y=1;}
+if(f.y>=H){f.y=H-1;}
+}
+// Colisão jogador com fugitivo azul => fim de jogo
+for(var j=0;j<fugitives.length;j++){
+var f=fugitives[j];
+if(dist2(px,py,f.x,f.y)<(playerR+13)*(playerR+13)){
+state.over=true;break;
+}
+}
+// Colisão jogador com a bandeira azul => captura
+if(!state.flagTaken && dist2(px,py,FLAG.x,FLAG.y)<(playerR+FLAG.r)*(playerR+FLAG.r)){
+state.flagTaken=true;
+}
+// Após capturar, voltar à base vermelha (lado esquerdo)
+if(state.flagTaken && px<mid){state.won=true;}
+}
+draw();
+requestAnimationFrame(frame);
+frame(performance.now());
+}
+function drawFlag(x,y,color){
+ctx.strokeStyle="#1f2937";ctx.lineWidth=3;
+ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+16);ctx.stroke();
+ctx.fillStyle=color;
+ctx.fillRect(x-9,y,9,14);
+ctx.fillStyle="rgba(255,255,255,0.9)";
+ctx.fillRect(x-9,y,9,3);
+ctx.fillRect(x-9,y+11,9,3);
+}
+function text(t,x,y){
+ctx.fillStyle="#ffffff";ctx.font="20px sans-serif";ctx.textAlign="center";ctx.fillText(t,x,y);
+}
+function draw(){
+// Lado esquerdo: base vermelha; lado direito: base azul
+var g=ctx.createLinearGradient(0,0,mid,H);g.addColorStop(0,"#e5484d");g.addColorStop(1,"#c81e22");
+ctx.fillStyle=g;ctx.fillRect(0,0,mid,H);
+var g2=ctx.createLinearGradient(mid,0,W,H);g2.addColorStop(0,"#3b82f6");g2.addColorStop(1,"#1d4ed8");
+ctx.fillStyle=g2;ctx.fillRect(mid,0,W-mid,H);
+// Linha divisória
+ctx.strokeStyle="rgba(0,0,0,0.5)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mid,0);ctx.lineTo(mid,H);ctx.stroke();
+// Bandeiras (vermelha à esquerda, azul à direita)
+var fy=Math.min(24,H*0.4);
+drawFlag(Math.min(70,mid-40),fy,"#ef4444");
+drawFlag(Math.min(mid+70,W-10),fy,"#3b82f6");
+// Jogador (círculo vermelho)
+if(!state.over){
+ctx.beginPath();ctx.arc(px,py,playerR,0,Math.PI*2);ctx.fillStyle="#ef4444";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+}
+// Fugitivos azuis
+for(var i=0;i<fugitives.length;i++){
+var f=fugitives[i];
+ctx.beginPath();ctx.arc(f.x,f.y,13,0,Math.PI*2);ctx.fillStyle="#3b82f6";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+}
+// Bandeira azul (ainda não capturada)
+if(!state.flagTaken){
+ctx.beginPath();ctx.arc(FLAG.x,FLAG.y,FLAG.r,0,Math.PI*2);ctx.fillStyle="#3b82f6";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+drawFlag(FLAG.x,FLAG.y,"#3b82f6");
+}
+// Mensagens
+if(state.over){
+text("Fim de jogo: um fugitivo azul te pegou!",W/2,H/2);
+}else if(state.won){
+text("Bandeira azul capturada! Volte à base vermelha.",W/2,H/2);
+}else{
+text("WASD/setas para mover. Alcance a bandeira azul, depois volte à base vermelha.",W/2,H*0.85);
+}
+}
+draw();
+})();
+</script>
+</body>
+</html>

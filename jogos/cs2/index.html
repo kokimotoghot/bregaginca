@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Duelo FPS estilo CS</title>
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#000;font-family:Arial,Helvetica,sans-serif;}
+canvas{display:block;width:100%;height:100%;}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:5;}
+#overlay.show{display:flex;}
+#box{background:#141414;border:2px solid #4da6ff;border-radius:12px;padding:28px 40px;text-align:center;color:#fff;min-width:320px;}
+#box h1{margin:0 0 10px;font-size:22px;}
+#box p{margin:0 0 18px;font-size:18px;}
+#box button{appearance:none;border:0;background:#4da6ff;color:#000;font-size:16px;font-weight:bold;padding:10px 26px;border-radius:8px;cursor:pointer;}
+#box button:hover{background:#7cc0ff;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay"><div id="box"><h1>Duelo FPS estilo CS</h1><p id="msg">Fim — Pontuação: 0</p><button id="btn">Voltar</button></div></div>
+<script>
+(function(){
+"use strict";
+var canvas=document.getElementById("c");
+var ctx=canvas.getContext("2d");
+var W=0,H=0;
+function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+window.addEventListener("resize",resize);
+resize();
+
+var keys={};
+var mouse={x:W/2,y:H/2};
+var player={x:W/2,y:H/2,radius:14};
+var bots=[];
+var projectiles=[];
+var score=0;
+var startTime=performance.now();
+var over=false;
+var aimAngle=0;
+var lastTime=performance.now();
+
+function rand(a,b){return a+Math.random()*(b-a);}
+
+function reset(){
+  over=false;
+  score=0;
+  projectiles=[];
+  startTime=performance.now();
+  player.x=W/2;
+  player.y=H/2;
+  var spots=[];
+  var tries=0;
+  while(spots.length<5 && tries<500){
+    tries++;
+    var x=rand(50,W-50), y=rand(50,H-50);
+    var ok=true;
+    for(var i=0;i<spots.length;i++){
+      if(Math.hypot(spots[i].x-x,spots[i].y-y)<60){ok=false;break;}
+    }
+    if(ok && Math.hypot(x-player.x,y-player.y)>70){
+      spots.push({x:x,y:y,r:14});
+    }
+  }
+  bots=spots;
+}
+reset();
+
+window.addEventListener("keydown",function(e){
+  keys[e.code]=true;
+  if(e.code==="Space"){
+    e.preventDefault();
+    if(!over) shoot();
+  }
+});
+window.addEventListener("keyup",function(e){ delete keys[e.code]; });
+window.addEventListener("mousemove",function(e){ mouse.x=e.clientX; mouse.y=e.clientY; });
+canvas.addEventListener("click",function(){ if(!over) shoot(); });
+
+function shoot(){
+  var sp=600;
+  projectiles.push({x:player.x,y:player.y,vx:Math.cos(aimAngle)*sp,vy:Math.sin(aimAngle)*sp,life:2.5});
+}
+
+function updateAim(){
+  var dx=mouse.x-W/2, dy=mouse.y-H/2;
+  if(dx!==0 || dy!==0){
+    aimAngle=Math.atan2(dy,dx);
+  }
+}
+
+function movePlayer(dt){
+  var vx=0,vy=0;
+  if(keys["KeyW"]||keys["ArrowUp"])vy=-1;
+  if(keys["KeyS"]||keys["ArrowDown"])vy=1;
+  if(keys["KeyA"]||keys["ArrowLeft"])vx=-1;
+  if(keys["KeyD"]||keys["ArrowRight"])vx=1;
+  player.x+=vx*300*dt;
+  player.y+=vy*300*dt;
+  if(player.x<player.radius)player.x=player.radius;
+  if(player.x>W-player.radius)player.x=W-player.radius;
+  if(player.y<player.radius)player.y=player.radius;
+  if(player.y>H-player.radius)player.y=H-player.radius;
+}
+
+function updateBots(dt){
+  for(var i=0;i<bots.length;i++){
+    var b=bots[i];
+    var a=Math.random()*Math.PI*2;
+    var s=rand(40,110);
+    b.x+=Math.cos(a)*s*dt;
+    b.y+=Math.sin(a)*s*dt;
+    if(b.x<0)b.x=0;
+    if(b.x>W)b.x=W;
+    if(b.y<0)b.y=0;
+    if(b.y>H)b.y=H;
+  }
+}
+
+function updateProjectiles(dt){
+  for(var i=projectiles.length-1;i>=0;i--){
+    var p=projectiles[i];
+    p.x+=p.vx*dt;
+    p.y+=p.vy*dt;
+    p.life-=dt;
+    if(p.x<0||p.x>W||p.y<0||p.y>H||p.life<=0){
+      projectiles.splice(i,1);
+      continue;
+    }
+    for(var j=0;j<bots.length;j++){
+      if(Math.hypot(p.x-bots[j].x,p.y-bots[j].y) < bots[j].r+4){
+        bots.splice(j,1);
+        score++;
+        break;
+      }
+    }
+  }
+}
+
+function endGame(){
+  if(over)return;
+  over=true;
+  document.getElementById("msg").textContent="Fim — Pontuação: "+score;
+  document.getElementById("overlay").classList.add("show");
+}
+
+function draw(){
+  ctx.fillStyle="#0d0d1a";
+  ctx.fillRect(0,0,W,H);
+  // mira (crosshair) no centro
+  var cx=W/2, cy=H/2;
+  ctx.strokeStyle="#ffffff";
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(cx,cy-12);
+  ctx.lineTo(cx,cy+12);
+  ctx.moveTo(cx-12,cy);
+  ctx.lineTo(cx+12,cy);
+  ctx.stroke();
+  // linha indicando a direção da mira
+  var dx=Math.cos(aimAngle), dy=Math.sin(aimAngle);
+  ctx.beginPath();
+  ctx.moveTo(cx,cy);
+  ctx.lineTo(cx+dx*160,cy+dy*160);
+  ctx.strokeStyle="#ff8800";
+  ctx.stroke();
+  // jogador
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.radius,0,Math.PI*2);
+  ctx.fillStyle="#00e5ff";
+  ctx.fill();
+  ctx.strokeStyle="#ffffff";
+  ctx.lineWidth=2;
+  ctx.stroke();
+  // bots
+  for(var i=0;i<bots.length;i++){
+    var b=bots[i];
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+    ctx.fillStyle="#ff3b3b";
+    ctx.fill();
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+  }
+  // projéteis
+  for(var i=0;i<projectiles.length;i++){
+    var p=projectiles[i];
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,4,0,Math.PI*2);
+    ctx.fillStyle="#ffd60a";
+    ctx.fill();
+  }
+  // pontuação
+  ctx.fillStyle="#ffffff";
+  ctx.font="16px Arial";
+  ctx.fillText("Pontuação: "+score,10,24);
+  ctx.fillText("Clique ou Espaço para atirar",10,H-8);
+}
+
+function frame(){
+  var now=performance.now();
+  var dt=Math.min((now-lastTime)/1000,0.05);
+  if(!over){
+    updateAim();
+    movePlayer(dt);
+    updateBots(dt);
+    updateProjectiles(dt);
+    if(now-startTime>30000 || bots.length===0){
+      endGame();
+    }
+  }
+  draw();
+  lastTime=now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById("btn").addEventListener("click",function(){
+  reset();
+  document.getElementById("overlay").classList.remove("show");
+});
+})();
+</script>
+</body>
+</html>

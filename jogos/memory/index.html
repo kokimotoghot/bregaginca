@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Memory</title>
+<style>
+* { box-sizing: border-box; }
+body { margin:0; background:#f0f0f0; font-family:Arial,Helvetica,sans-serif; color:#333; display:flex; flex-direction:column; align-items:center; padding-bottom:24px; }
+h1 { color:#333; }
+#status { margin:10px 0; font-weight:bold; color:#333; }
+#board { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; width:360px; }
+.card { aspect-ratio:1/1; background:#fff; border:2px solid #ccc; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:34px; user-select:none; }
+.card.up { background:#e0e0e0; border-color:#999; }
+#moves { margin:10px; }
+button { margin-top:12px; background:#555; color:#fff; border:none; padding:8px 18px; border-radius:6px; cursor:pointer; }
+button:hover { background:#333; }
+</style>
+</head>
+<body>
+<h1>Memory</h1>
+<div id="status">Escolha duas cartas</div>
+<div id="board"></div>
+<div id="moves">Movimentos: 0</div>
+<button id="restart">Novo jogo</button>
+<script>
+const symbols = ['🍎','🍌','🍇','🍓'];
+let deck = [];
+let cards = [];
+let flipped = [];
+let lock = false;
+let moves = 0;
+
+function shuffle(a) {
+  for (let i=a.length-1; i>0; i--) {
+    const j = (Math.random()*(i+1))|0;
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+}
+
+function build() {
+  deck = symbols.concat(symbols);
+  shuffle(deck);
+  cards = deck.map(function (s) { return {symbol:s, el:null, matched:false, shown:false}; });
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let i=0; i<cards.length; i++) {
+    const c = cards[i];
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.id = 'card' + i;
+    d.onclick = function () { onCard(d); };
+    const span = document.createElement('span');
+    span.textContent = c.symbol;
+    d.appendChild(span);
+    board.appendChild(d);
+    c.el = d;
+  }
+  flipped = [];
+  lock = false;
+  moves = 0;
+  document.getElementById('status').textContent = 'Escolha duas cartas';
+  document.getElementById('moves').textContent = 'Movimentos: 0';
+}
+
+function onCard(el) {
+  if (lock) return;
+  let c = null;
+  for (let i=0; i<cards.length; i++) { if (cards[i].el === el) { c = cards[i]; break; } }
+  if (!c || c.matched || c.shown) return;
+  c.shown = true;
+  c.el.classList.add('up');
+  if (flipped.length === 0) {
+    flipped.push(c);
+    return;
+  }
+  flipped.push(c);
+  moves++;
+  document.getElementById('moves').textContent = 'Movimentos: ' + moves;
+  if (c.symbol === flipped[0].symbol) {
+    for (let i=0; i<flipped.length; i++) flipped[i].matched = true;
+    flipped = [];
+  } else {
+    lock = true;
+    setTimeout(function () {
+      for (let i=0; i<flipped.length; i++) {
+        flipped[i].shown = false;
+        flipped[i].el.classList.remove('up');
+      }
+      flipped = [];
+      lock = false;
+    }, 700);
+  }
+  checkWin();
+}
+
+function checkWin() {
+  let all = true;
+  for (let i=0; i<cards.length; i++) if (!cards[i].matched) { all = false; break; }
+  if (all) document.getElementById('status').textContent = '🎉 Você encontrou todos os pares!';
+}
+
+document.getElementById('restart').onclick = build;
+build();
+</script>
+</body>
+</html>

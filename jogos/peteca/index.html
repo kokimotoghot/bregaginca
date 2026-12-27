@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Peteca</title>
+<style>
+  body { margin: 0; background: #16161a; color: #eee; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  .info { text-align: center; font-size: 14px; margin: 0 0 8px; }
+  canvas { display: block; max-width: 100%; height: auto; background: #0d0d0f; border-radius: 8px; }
+  button { margin-top: 8px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<h1>Peteca</h1>
+<p class="info">A bola começa no topo e cai. Pressione Espaço (ou clique no botão) para lançar a bola para cima. A bola sobe e volta a cair; se encostar no chão ou o tempo esgotar, o jogo termina. Você tem 10 segundos.</p>
+<canvas id="game" width="800" height="600"></canvas>
+<button id="launchBtn">Lançar (Espaço)</button>
+<script>
+(function () {
+'use strict';
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 800;
+var H = 600;
+var FLOOR = H - 15;
+var ball = { x: W / 2, y: 20, vy: 0, r: 14 };
+var over = false;
+var startTime = performance.now();
+var DURATION = 10000;
+
+function launch() {
+  ball.y = H - 35;
+  ball.vy = -8; // lançada para cima, do fundo
+}
+window.addEventListener('keydown', function (e) {
+  if (e.code === 'Space' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    launch();
+  }
+});
+var btn = document.getElementById('launchBtn');
+if (btn) { btn.addEventListener('click', launch); }
+canvas.addEventListener('pointerdown', launch);
+
+function step() {
+  if (over) return;
+  if (performance.now() - startTime > DURATION) {
+    over = true;
+    return;
+  }
+  ball.vy += 0.5;
+  ball.y += ball.vy;
+  if (ball.y > FLOOR) {
+    ball.y = FLOOR;
+    if (ball.vy > 0) { over = true; return; }
+  }
+  if (ball.y < 5) {
+    ball.y = 5;
+    if (ball.vy < 0) { ball.vy = -ball.vy; }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // chão
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(0, FLOOR);
+  ctx.lineTo(W, FLOOR);
+  ctx.stroke();
+
+  // bola
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#4dd0e1';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+
+  // texto
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Arial';
+  var elapsed = Math.max(0, (performance.now() - startTime) / 1000);
+  ctx.fillText('Tempo: ' + Math.max(0, Math.ceil(DURATION - elapsed)), 24, H - 24);
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    if (performance.now() - startTime > DURATION) {
+      ctx.fillText('Tempo esgotado', W / 2, H / 2 - 8);
+    } else {
+      ctx.fillText('A bola encostou no chão', W / 2, H / 2 - 8);
+    }
+  }
+}
+
+function frame() {
+  step();
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

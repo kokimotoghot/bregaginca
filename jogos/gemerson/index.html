@@ -1,0 +1,108 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Gemerson</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000}
+canvas{display:block}
+button{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 16px;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="launchBtn">Lançar (Espaço)</button>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var ctx=cv.getContext("2d");
+var W=innerWidth,H=innerHeight;
+cv.width=W;cv.height=H;
+function resize(){W=innerWidth;H=innerHeight;cv.width=W;cv.height=H;draw();}
+addEventListener("resize",resize);
+
+var size=Math.min(W,H)*0.8;
+var cx=W/2,cy=H/2;
+var left=cx-size/2,top=cy-size/2,right=left+size,bottom=top+size;
+// 5 pinchas (círculos) agrupadas perto do centro (em anel ao redor do centro)
+var pinches=[];
+for(var i=0;i<5;i++){
+var a=(i/5)*Math.PI*2;
+var r=0.18*size+((i%5)-2)*4;
+var jx=(Math.random()*2-1)*10;
+var jy=(Math.random()*2-1)*10;
+pinches.push({x:cx+r*Math.cos(a)+jx,y:cy+r*Math.sin(a)+jy,r:10});
+}
+var ball=null;
+var launches=0;
+var over=false;
+var MAXLAUNCH=3;
+var last=performance.now();
+function frame(t){
+var dt=Math.min((t-last)/1000,0.05);
+last=t;
+// Atualiza a bola (linha reta) e verifica colisão com pinchas
+if(ball){
+ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+if(ball.x<left)ball.x=left;if(ball.x>right)ball.x=right;
+if(ball.y<top)ball.y=top;if(ball.y>bottom)ball.y=bottom;
+for(var i=pinches.length-1;i>=0;i--){
+var p=pinches[i];
+var dx=ball.x-p.x,dy=ball.y-p.y;
+if(dx*dx+dy*dy<(ball.r+p.r)*(ball.r+p.r)){
+pinches.splice(i,1);
+ball=null;
+break;
+}
+}
+}
+// Fim quando todas as pinchas foram removidas ou após 3 lançamentos
+if(pinches.length===0||launches>=MAXLAUNCH){over=true;}
+draw();
+requestAnimationFrame(frame);
+frame(performance.now());
+}
+// Lança uma bola a partir do centro em direção aleatória
+function launch(){
+if(over)return;
+if(pinches.length===0)return;
+if(launches>=MAXLAUNCH)return;
+var ang=Math.random()*Math.PI*2;
+var sp=250;
+ball={x:cx,y:cy,x0:cx,y0:cy,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,r:10};
+launches++;
+}
+addEventListener("keydown",function(e){
+if(e.code==="Space"||e.key===" "){
+e.preventDefault();
+var b=document.getElementById("launchBtn");
+if(b&&document.activeElement===b){b.blur();}
+launch();
+}});
+document.getElementById("launchBtn").addEventListener("click",launch);
+function draw(){
+// Área em forma de quadrado
+ctx.strokeStyle="#ffffff";ctx.lineWidth=3;ctx.strokeRect(left,top,right-left,bottom-top);
+// Pinchas (círculos azuis)
+for(var i=0;i<pinches.length;i++){
+var p=pinches[i];
+ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="#3b82f6";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+}
+// Bola (círculo claro)
+if(ball){
+ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fillStyle="#ffffff";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#000000";ctx.stroke();
+}
+// HUD
+ctx.fillStyle="#ffffff";ctx.font="20px sans-serif";ctx.textAlign="left";
+var txt="Pinchas restantes: "+pinches.length;
+var sub="Lançamentos: "+launches+"/"+MAXLAUNCH;
+if(over){txt=pinches.length===0?"Fim! Todas as pinchas foram removidas.":("Fim! Número máximo de lançamentos ("+MAXLAUNCH+") atingido.");sub="";}
+ctx.fillText(txt,10,30);
+ctx.fillText(sub,10,56);
+}
+draw();
+})();
+</script>
+</body>
+</html>

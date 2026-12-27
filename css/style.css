@@ -1,0 +1,6 @@
+body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; color: #222; }
+h1 { text-align: center; }
+.games { list-style: none; padding: 0; }
+.games li { margin: 8px 0; }
+.games a { display: block; padding: 12px; background: #f0f0f0; border: 1px solid #ccc; text-decoration: none; color: #333; }
+.games a:hover { background: #e0e0e0; }

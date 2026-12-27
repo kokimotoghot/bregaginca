@@ -1,0 +1,114 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Queimada</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var ctx=cv.getContext("2d");
+var W=innerWidth,H=innerHeight;
+cv.width=W;cv.height=H;
+function resize(){W=innerWidth;H=innerHeight;cv.width=W;cv.height=H;draw();}
+addEventListener("resize",resize);
+
+var mid=Math.floor(W/2);
+// Jogador (círculo vermelho) fica fixo do lado esquerdo
+var player={x:W*0.2,y:H*0.5,r:14};
+// 5 inimigos (círculos azuis) do lado direito, se movem aleatoriamente
+var enemies=[];
+for(var i=0;i<5;i++){
+enemies.push({x:mid+(W-mid)*0.2+((i%5)-2)*40,y:H*0.5+((i%5)-2)*70,vx:(Math.random()*2-1)*1.2,vy:(Math.random()*2-1)*1.2,r:12});
+}
+var mx=-1,my=-1;
+addEventListener("mousemove",function(e){mx=e.clientX;my=e.clientY;});
+var projectiles=[];
+var over=false;
+var last=performance.now();
+function dist2(ax,ay,bx,by){var dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;}
+function frame(t){
+var dt=Math.min((t-last)/1000,0.05);
+last=t;
+// Inimigos se movem aleatoriamente (mantidos dentro do lado direito)
+for(var i=0;i<enemies.length;i++){
+var e=enemies[i];
+e.vx+=(Math.random()-0.5)*1.5;
+e.vy+=(Math.random()-0.5)*1.5;
+e.x+=e.vx*dt;e.y+=e.vy*dt;
+if(e.x<mid+20){e.x=mid+20;e.vx=0;}
+if(e.x>W-20){e.x=W-20;e.vx=0;}
+if(e.y<20){e.y=20;e.vy=0;}
+if(e.y>H-20){e.y=H-20;e.vy=0;}
+}
+// Atualiza projéteis (linha reta) e verifica colisão com inimigos
+for(var i=projectiles.length-1;i>=0;i--){
+var p=projectiles[i];
+p.x+=p.vx*dt;p.y+=p.vy*dt;
+var dead=false;
+for(var j=0;j<enemies.length;j++){
+var e=enemies[j];
+if(dist2(p.x,p.y,e.x,e.y)<(p.r+e.r)*(p.r+e.r)){
+enemies.splice(j,1);dead=true;break;
+}
+}
+if(dead){projectiles.splice(i,1);continue;}
+}
+// Fim quando todos os inimigos foram queimados
+if(enemies.length===0){over=true;}
+draw();
+requestAnimationFrame(frame);
+frame(performance.now());
+}
+// Dispara projétil na direção da mira (cursor) a partir da posição do jogador
+function shoot(){
+if(over)return;
+if(mx<0||my<0)return;
+var dx=mx-player.x,dy=my-player.y;
+if(dx*dx+dy*dy<9)return;
+var d=Math.sqrt(dx*dx+dy*dy);
+var sp=320;
+projectiles.push({x:player.x,y:player.y,x0:player.x,y0:player.y,vx:dx/d*sp,vy:dy/d*sp,r:6});
+}
+addEventListener("click",shoot);
+function draw(){
+// Campo dividido verticalmente: esquerda vermelha, direita azul
+var g=ctx.createLinearGradient(0,0,mid,H);
+g.addColorStop(0,"#e5484d");
+g.addColorStop(1,"#c81e22");
+ctx.fillStyle=g;ctx.fillRect(0,0,mid,H);
+var g2=ctx.createLinearGradient(mid,0,W,H);
+g2.addColorStop(0,"#3b82f6");
+g2.addColorStop(1,"#1d4ed8");
+ctx.fillStyle=g2;ctx.fillRect(mid,0,W-mid,H);
+ctx.strokeStyle="rgba(0,0,0,0.5)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mid,0);ctx.lineTo(mid,H);ctx.stroke();
+// Jogador (círculo vermelho)
+ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fillStyle="#ef4444";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+// Inimigos (círculos azuis)
+for(var i=0;i<enemies.length;i++){
+var e=enemies[i];
+ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fillStyle="#3b82f6";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.stroke();
+}
+// Projéteis (linha reta saindo da posição do jogador)
+for(var i=0;i<projectiles.length;i++){
+var p=projectiles[i];
+ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x0,p.y0);ctx.lineTo(p.x,p.y);ctx.stroke();
+}
+// HUD: quantos inimigos restam
+ctx.fillStyle="#ffffff";ctx.font="20px sans-serif";ctx.textAlign="left";
+var txt="Inimigos restantes: "+enemies.length;
+if(over){txt="Fim! Todos os inimigos foram queimados.";}
+ctx.fillText(txt,10,30);
+}
+draw();
+})();
+</script>
+</body>
+</html>

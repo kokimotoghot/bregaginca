@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pega-pega</title>
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#000;font-family:Arial,Helvetica,sans-serif;}
+canvas{display:block;width:100%;height:100%;}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:5;}
+#overlay.show{display:flex;}
+#box{background:#141414;border:2px solid #4da6ff;border-radius:12px;padding:28px 40px;text-align:center;color:#fff;min-width:320px;}
+#box h1{margin:0 0 10px;font-size:22px;}
+#box p{margin:0 0 18px;font-size:18px;}
+#box button{appearance:none;border:0;background:#4da6ff;color:#000;font-size:16px;font-weight:bold;padding:10px 26px;border-radius:8px;cursor:pointer;}
+#box button:hover{background:#7cc0ff;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay"><div id="box"><h1>Pega-pega</h1><p id="msg">Fim — Pontuação: 0</p><button id="btn">Voltar</button></div></div>
+<script>
+(function(){
+"use strict";
+var canvas=document.getElementById("c");
+var ctx=canvas.getContext("2d");
+var W=0,H=0;
+function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+window.addEventListener("resize",resize);
+resize();
+
+var COLS=24, ROWS=14;
+var cellW=0, cellH=0;
+var keys={};
+var player={x:0,y:0,r:12};
+var fugs=[];
+var score=0;
+var startTime=performance.now();
+var over=false;
+var lastTime=performance.now();
+
+function rand(a,b){return a+Math.random()*(b-a);}
+
+function reset(){
+  over=false;
+  score=0;
+  startTime=performance.now();
+  var p;
+  var tries=0;
+  do{
+    p={x:rand(20,W-20),y:rand(20,H-20),r:12};
+    tries++;
+  }while(tries>500);
+  player=p;
+  var spots=[];
+  for(var k=0;k<5;k++){
+    var f,t=0;
+    do{
+      f={x:rand(20,W-20),y:rand(20,H-20),r:12};
+      t++;
+    }while(t>500 || Math.hypot(f.x-p.x,f.y-p.y)<50);
+    spots.push(f);
+  }
+  fugs=spots;
+  cellW=W/COLS;
+  cellH=H/ROWS;
+}
+reset();
+
+window.addEventListener("keydown",function(e){ keys[e.code]=true; });
+window.addEventListener("keyup",function(e){ delete keys[e.code]; });
+
+function movePlayer(dt){
+  var vx=0,vy=0;
+  if(keys["KeyW"]||keys["ArrowUp"])vy=-1;
+  if(keys["KeyS"]||keys["ArrowDown"])vy=1;
+  if(keys["KeyA"]||keys["ArrowLeft"])vx=-1;
+  if(keys["KeyD"]||keys["ArrowRight"])vx=1;
+  player.x+=vx*260*dt;
+  player.y+=vy*260*dt;
+  if(player.x<player.r)player.x=player.r;
+  if(player.x>W-player.r)player.x=W-player.r;
+  if(player.y<player.r)player.y=player.r;
+  if(player.y>H-player.r)player.y=H-player.r;
+}
+
+function updateFugs(dt){
+  for(var i=0;i<fugs.length;i++){
+    var f=fugs[i];
+    var a=Math.random()*Math.PI*2;
+    var s=rand(30,90);
+    f.x+=Math.cos(a)*s*dt;
+    f.y+=Math.sin(a)*s*dt;
+    if(f.x<0)f.x=0;
+    if(f.x>W)f.x=W;
+    if(f.y<0)f.y=0;
+    if(f.y>H)f.y=H;
+  }
+}
+
+function checkCapture(){
+  for(var i=fugs.length-1;i>=0;i--){
+    var f=fugs[i];
+    if(Math.hypot(f.x-player.x,f.y-player.y) < player.r+f.r){
+      fugs.splice(i,1);
+      score++;
+    }
+  }
+}
+
+function endGame(){
+  if(over)return;
+  over=true;
+  document.getElementById("msg").textContent="Fim — Pontuação: "+score;
+  document.getElementById("overlay").classList.add("show");
+}
+
+function draw(){
+  ctx.fillStyle="#0a0a12";
+  ctx.fillRect(0,0,W,H);
+  // grade 24x14 (recalculada a cada quadro)
+  var cw=W/COLS, ch=H/ROWS;
+  ctx.strokeStyle="rgba(255,255,255,0.3)";
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  for(var i=1;i<COLS;i++){ctx.moveTo(i*cw,0);ctx.lineTo(i*cw,H);}
+  for(var j=1;j<ROWS;j++){ctx.moveTo(0,j*ch);ctx.lineTo(W,j*ch);}
+  ctx.stroke();
+  // fugitivos
+  for(var i=0;i<fugs.length;i++){
+    var f=fugs[i];
+    ctx.beginPath();
+    ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
+    ctx.fillStyle="#4da6ff";
+    ctx.fill();
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+  }
+  // jogador (MANJA)
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.r,0,Math.PI*2);
+  ctx.fillStyle="#ff3b3b";
+  ctx.fill();
+  ctx.strokeStyle="#ffffff";
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+  ctx.fillStyle="#ffffff";
+  ctx.font="10px Arial";
+  ctx.fillText("MANJA",player.x-player.r,player.y-player.r-6);
+  // pontuação
+  ctx.fillStyle="#ffffff";
+  ctx.font="16px Arial";
+  ctx.fillText("Pontuação: "+score,10,24);
+}
+
+function frame(){
+  var now=performance.now();
+  var dt=Math.min((now-lastTime)/1000,0.05);
+  if(!over){
+    movePlayer(dt);
+    updateFugs(dt);
+    checkCapture();
+    if(fugs.length===0 || now-startTime>60000){
+      endGame();
+    }
+  }
+  draw();
+  lastTime=now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById("btn").addEventListener("click",function(){
+  reset();
+  document.getElementById("overlay").classList.remove("show");
+});
+})();
+</script>
+</body>
+</html>
