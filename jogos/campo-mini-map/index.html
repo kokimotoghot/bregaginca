@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Campo com MiniMap</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#222}
+canvas{display:block}
+#info{position:fixed;top:10px;left:10px;color:#fff;font-family:Arial;background:rgba(0,0,0,0.5);padding:8px;border-radius:6px;z-index:10}
+#info button{margin-left:8px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="info">P1: W/A/S/D &nbsp;|&nbsp; P2: Setas &nbsp;|&nbsp; <button id="minimap">MiniMap</button></div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var ctx=cv.getContext("2d");
+function resize(){cv.width=innerWidth;cv.height=innerHeight;draw();}
+addEventListener("resize",resize);
+resize();
+var W=innerWidth,H=innerHeight;
+var mid=W/2;
+// Player 1 (vermelho, esquerda) - WASD
+// Player 2 (azul, direita) - setas
+var p1={x:60,y:H/2};
+var p2={x:W-60,y:H/2};
+var keys1={},keys2={};
+addEventListener("keydown",function(e){
+if(e.key in keys1){keys1[e.key]=true;}
+if(e.key in keys2){keys2[e.key]=true;}
+});
+addEventListener("keyup",function(e){
+delete keys1[e.key];
+delete keys2[e.key];
+});
+var redBase={x:40,y:H/2};
+var blueBase={x:W-40,y:H/2};
+var redFlag={x:40,y:H/2,carriedBy:null};
+var blueFlag={x:W-40,y:H/2,carriedBy:null};
+var flagThreshold=40;
+var showMinimap=false;
+document.getElementById("minimap").onclick=function(){showMinimap=!showMinimap;};
+var speed=150;
+var lastTime=performance.now();
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function clampHalf(p){
+if(p.x<mid-10)p.x=mid-10;
+if(p.x>mid+10)p.x=mid+10;
+if(p.x<0)p.x=0;
+if(p.x>W)p.x=W;
+return p;
+}
+function moveP1(dt){
+var dx=0,dz=0;
+if(keys1["w"])dz-=1;
+if(keys1["s"])dz+=1;
+if(keys1["a"])dx-=1;
+if(keys1["d"])dx+=1;
+if(dx===0&&dz===0)return;
+var len=Math.sqrt(dx*dx+dz*dz);
+dx/=len;dz/=len;
+p1.x+=dx*speed*dt;
+p1.y+=dz*speed*dt;
+clampHalf(p1);
+}
+function moveP2(dt){
+var dx=0,dz=0;
+if(keys2["arrowleft"])dx-=1;
+if(keys2["arrowright"])dx+=1;
+if(keys2["arrowup"])dz-=1;
+if(keys2["arrowdown"])dz+=1;
+if(dx===0&&dz===0)return;
+var len=Math.sqrt(dx*dx+dz*dz);
+dx/=len;dz/=len;
+p2.x+=dx*speed*dt;
+p2.y+=dz*speed*dt;
+clampHalf(p2);
+}
+function updateFlags(){
+if(!blueFlag.carriedBy){
+if(dist(p1,blueFlag)<flagThreshold){blueFlag.carriedBy=p1;}
+}
+if(!redFlag.carriedBy){
+if(dist(p2,redFlag)<flagThreshold){redFlag.carriedBy=p2;}
+}
+}
+function checkWin(){
+if(blueFlag.carriedBy&&Math.hypot(p1.x-redBase.x,p1.y-redBase.y)<25){
+alert("Jogador 1 venceu capturando a bandeira azul e voltando à base.");
+location.reload();
+}
+if(redFlag.carriedBy&&Math.hypot(p2.x-blueBase.x,p2.y-blueBase.y)<25){
+alert("Jogador 2 venceu capturando a bandeira vermelha e voltando à base.");
+location.reload();
+}
+}
+function drawFlag(pos,label,fill){
+ctx.fillStyle=fill;
+ctx.beginPath();ctx.arc(pos.x,pos.y,8,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#fff";
+ctx.font="12px Arial";
+ctx.textAlign="center";
+ctx.fillText(label,Math.min(Math.max(pos.x,W/2),W/2),pos.y-12);
+}
+function drawDot(p,color){
+ctx.fillStyle="rgb("+color+")";
+ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();
+}
+function drawMinimap(){
+ctx.fillStyle="rgba(0,0,0,0.6)";
+ctx.fillRect(10,10,W-20,H-20);
+ctx.strokeStyle="#fff";
+ctx.lineWidth=1;
+ctx.strokeRect(10,10,W-20,H-20);
+drawFlag(redBase,"Vermelho","#888");
+drawFlag(blueBase,"Azul","#888");
+drawDot(p1,"255,0,0");
+drawDot(p2,"0,0,255");
+}
+function draw(){
+ctx.fillStyle="#222";
+ctx.fillRect(0,0,W,H);
+// divisória
+ctx.strokeStyle="#888";
+ctx.lineWidth=2;
+ctx.beginPath();ctx.moveTo(mid,0);ctx.lineTo(mid,H);ctx.stroke();
+// bases e bandeiras
+drawFlag(redBase,"Vermelho","#f00");
+drawFlag(blueBase,"Azul","#00f");
+// jogadores
+drawDot(p1,"255,0,0");
+drawDot(p2,"0,0,255");
+if(showMinimap){drawMinimap();}
+// instruções
+ctx.fillStyle="#fff";
+ctx.font="14px Arial";
+ctx.textAlign="left";
+ctx.fillText("P1: W/A/S/D | P2: Setas",10,20);
+ctx.fillText("MiniMap: clique no botão",10,H-30);
+}
+function frame(){
+requestAnimationFrame(frame);
+var dt=(performance.now()-lastTime)/1000;
+if(dt>0.05)dt=0.05;
+lastTime=performance.now();
+moveP1(dt);
+moveP2(dt);
+updateFlags();
+checkWin();
+draw();
+}
+frame();
+</script>
+</body>
+</html>

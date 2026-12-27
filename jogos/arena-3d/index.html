@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arena 3D</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000}
+canvas{display:block}
+#hud{position:fixed;top:10px;left:10px;color:#fff;font-family:Arial;background:rgba(0,0,0,0.5);padding:8px;border-radius:6px;z-index:10}
+#hud button{margin-left:8px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">Itens: <span id="count">0</span>/5 | <button id="toggle">Alternar visão (V)</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var renderer=new THREE.WebGLRenderer({canvas:cv});
+renderer.setSize(window.innerWidth,window.innerHeight);
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0xddddee);
+var camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1000);
+var cameraMode="fp";
+var player=new THREE.Mesh(new THREE.BoxGeometry(10,10,10),new THREE.MeshBasicMaterial({color:0x00ff00}));
+player.position.set(0,15,0);
+scene.add(player);
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+var sun=new THREE.DirectionalLight(0xffffff,0.8);
+sun.position.set(50,100,50);
+scene.add(sun);
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0xaaaaaa}));
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-0.01;
+scene.add(ground);
+// Obstáculos (caixas)
+var obstacles=[{x:30,z:20},{x:-30,z:-20},{x:20,z:-30},{x:-20,z:30},{x:40,z:-40}];
+var obstacleMeshes=[];
+obstacles.forEach(function(o){
+var m=new THREE.Mesh(new THREE.BoxGeometry(20,20,20),new THREE.MeshBasicMaterial({color:0xff6600}));
+m.position.set(o.x,0,o.z);
+scene.add(m);
+obstacleMeshes.push(m);
+});
+// Itens (esferas)
+var items=[{x:10,z:-10},{x:-15,z:15},{x:25,z:5},{x:-5,z:-25},{x:0,z:-45}];
+var itemMeshes=[];
+var totalItems=items.length;
+var collected=0;
+var countEl=document.getElementById("count");
+countEl.textContent="0/"+totalItems;
+items.forEach(function(p){
+var m=new THREE.Mesh(new THREE.SphereGeometry(5,16,16),new THREE.MeshBasicMaterial({color:0x00ffff}));
+m.position.set(p.x,5,p.z);
+scene.add(m);
+itemMeshes.push(m);
+});
+// Controles
+var keys={};
+addEventListener("keydown",function(e){keys[e.key]=true;if(e.key==="v"||e.key==="V")toggleView();});
+addEventListener("keyup",function(e){keys[e.key]=false;});
+var speed=5;
+function movePlayer(dt){
+var dx=0,dz=0;
+if(keys["w"]||keys["W"])dz-=1;
+if(keys["s"]||keys["S"])dz+=1;
+if(keys["a"]||keys["A"])dx-=1;
+if(keys["d"]||keys["D"])dx+=1;
+if(dx===0&&dz===0)return;
+var len=Math.sqrt(dx*dx+dz*dz);
+dx/=len;dz/=len;
+var nx=player.position.x+dx*speed*dt;
+var nz=player.position.z+dz*speed*dt;
+var ok=true;
+for(var i=0;i<obstacleMeshes.length;i++){
+var o=obstacleMeshes[i].position;
+if(nx>o.x-10&&nx<o.x+10&&nz>o.z-10&&nz<o.z+10){ok=false;break;}
+}
+if(ok){
+player.position.x=nx;player.position.z=nz;
+}
+}
+// Coleta itens
+for(var i=0;i<itemMeshes.length;i++){
+var m=itemMeshes[i];
+if(m.visible){
+var d=m.position.distanceTo(player.position);
+if(d<20){
+m.visible=false;
+collected++;
+countEl.textContent=collected+"/"+totalItems;
+scene.remove(m);
+}
+}
+}
+// Câmera
+var mouseX=0,mouseY=0;
+cv.addEventListener("mousemove",function(e){
+var r=cv.getBoundingClientRect();
+mouseX=e.clientX-r.left;
+mouseY=e.clientY-r.top;
+if(cameraMode==="fp"){
+var dx=mouseX-player.position.x;
+var dy=mouseY-player.position.y;
+var angle=Math.atan2(dx,-dy);
+var dir=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle)).normalize();
+camera.position.copy(player.position).add(dir.multiplyScalar(5));
+camera.lookAt(player.position);
+}
+});
+function toggleView(){
+cameraMode=cameraMode==="fp"?"tp":"fp";
+var btn=document.getElementById("toggle");
+btn.textContent="Alternar visão ("+(cameraMode==="fp"?"terceira":"primeira")+")";
+}
+toggleView();
+function updateCamera(){
+if(cameraMode==="tp"){
+camera.position.set(player.position.x,player.position.y+25,player.position.z-40);
+camera.lookAt(player.position);
+}
+}
+function animate(){
+requestAnimationFrame(animate);
+var dt=(performance.now()-lastTime)/1000;
+if(dt>0.05)dt=0.05;
+lastTime=performance.now();
+movePlayer(dt);
+updateCamera();
+renderer.render(scene,camera);
+}
+var lastTime=performance.now();
+animate();
+</script>
+</body>
+</html>
