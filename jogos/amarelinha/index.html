@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Amarelinha</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#111}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("cv");
+var ctx=cv.getContext("2d");
+function resize(){
+cv.width=innerWidth;cv.height=innerHeight;
+draw();
+}
+addEventListener("resize",resize);
+resize();
+
+// Caminho: 8 caixas numeradas 1..8
+var BOXES=8;
+var next=1; // próxima caixa a visitar
+var done=false;
+
+function boxRect(i){
+var x=i*cv.width/BOXES;
+var w=cv.width/BOXES;
+return {x:x,y:0,w:w,h:cv.height};
+}
+
+function draw(){
+ctx.fillStyle="#111";
+ctx.fillRect(0,0,cv.width,cv.height);
+// desenha as caixas
+for(var i=0;i<BOXES;i++){
+var r=boxRect(i);
+ctx.strokeStyle="#888";
+ctx.lineWidth=2;
+ctx.strokeRect(r.x,r.y,r.w,r.h);
+ctx.fillStyle="#eee";
+ctx.fillRect(r.x,r.y,r.w,r.h);
+ctx.fillStyle="#000";
+ctx.font="16px Arial";
+ctx.textAlign="center";
+ctx.textBaseline="middle";
+ctx.fillText(String(i+1),r.x+r.w/2,r.y+r.h/2);
+}
+// marcador da posição atual (caixa 'next-1' já visitada, ou antes da 1)
+if(next<=BOXES){
+var r=boxRect(next-1);
+ctx.fillStyle="#ff0";
+ctx.beginPath();
+ctx.arc(r.x+r.w/2,r.y+r.h/2,6,0,Math.PI*2);
+ctx.fill();
+}
+if(done){
+ctx.fillStyle="#fff";
+ctx.font="32px Arial";
+ctx.textAlign="center";
+ctx.fillText("Você completou o caminho!",cv.width/2,cv.height/2);
+}
+}
+
+cv.addEventListener("click",function(e){
+if(done)return;
+var rect=cv.getBoundingClientRect();
+var x=e.clientX-rect.left;
+// encontra a caixa clicada
+var idx=Math.floor(x*BOXES/cv.width);
+if(idx>=0&&idx<BOXES){
+var n=idx+1;
+if(n===next){
+next++;
+draw();
+if(next>BOXES)done=true;
+draw();
+}
+}
+});
+</script>
+</body>
+</html>
